@@ -16,7 +16,7 @@ Main number: settled cost in USD per required tonne of methanol (running cost, u
 
 | folder | content |
 |---|---|
-| `rl1/` | the Python package: simulator, training, courses, planners, evaluation. List of files: `docs/MODULES.md` |
+| `rl1/` | the Python package: simulator, training, courses, planners, evaluation. List of files: `docs/MODULES.md`; names of the methods: `docs/NAMES.md` |
 | `rl1/sim.py`, `rl1/params.py` | the plant: `Sim.step`, hard mode for evaluation, soft mode for training |
 | `rl1/grid.py`, `rl1/fast.py` | one plant hour as a tensor function on a grid of states, and its fast version |
 | `rl1/core/` | event game, fate of a kilogram, charged knowledge: three variants of the planner core |
