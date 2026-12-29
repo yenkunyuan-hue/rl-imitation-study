@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+logs/
+out/
+cache/
+work/
+in/
+data/*
+!data/RL1_MILP_dataset/
+data/RL1_MILP_dataset/*
+!data/RL1_MILP_dataset/params.json
+*.pt
+*.npy
+*.npz
+*.sif

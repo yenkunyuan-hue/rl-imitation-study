@@ -1,0 +1,86 @@
+{
+ "case": {
+  "D_MeOH_kgph": 1000.0,
+  "kappa": 1.25,
+  "M_PEM_MW": 2.5,
+  "c_unserved": 2000.0,
+  "max_wind_MW": 500.0,
+  "max_pv_MW": 500.0,
+  "max_PEM_modules": 80
+ },
+ "costs": {
+  "wind": 1250000.0,
+  "pv": 740000.0,
+  "pem": 600000.0,
+  "h2": 751.7,
+  "bess": 236500.0,
+  "om_wind": 25000.0,
+  "om_pv": 12600.0,
+  "rate": 0.08,
+  "years": 25,
+  "crf": 0.09367877905196811
+ },
+ "operating": {
+  "dt_h": 1.0,
+  "f_sb_PEM": 0.02,
+  "SP_MeOH": 0.65702,
+  "loss_BESS": 6.944444444444444e-05,
+  "eta_ch": 0.95,
+  "eta_dis": 0.95,
+  "soc_min": 0.1,
+  "soc_max": 0.9,
+  "c_rate": 0.3,
+  "f_min_PEM": 0.1,
+  "gamma_H2": 0.19576,
+  "SP_comp": 3.03,
+  "f_min_MeOH": 0.2,
+  "ramp_MeOH": 0.5,
+  "c_water_H2": 0.1284,
+  "c_CO2_feed": 50.0,
+  "gamma_CO2": 1.435802,
+  "c_tiebreak_PEM": 0.01,
+  "c_cold_start_PEM": 51.5,
+  "c_short_MeOH": 5000.0
+ },
+ "pem_curve_load_SEC_kWh_per_kg": [
+  [
+   0.1,
+   41.03
+  ],
+  [
+   0.25,
+   43.475
+  ],
+  [
+   0.5,
+   47.55
+  ],
+  [
+   0.75,
+   51.625
+  ],
+  [
+   1.0,
+   55.7
+  ]
+ ],
+ "pem_curve_segments": {
+  "slope_kg_per_MWh": [
+   22.08793492804673,
+   19.05926330384348,
+   16.05039171205027,
+   13.701905312531245
+  ],
+  "intercept_kg_per_h_per_MW_on": [
+   0.22844755033449315,
+   0.9856154563853057,
+   2.4900512522819103,
+   4.251416051921179
+  ]
+ },
+ "capacity_factor": {
+  "wind": "cf = (v^3 - 1.5^3)/(12^3 - 1.5^3) for 1.5 < v <= 12; 1 for 12 < v <= 25; else 0 (v = wind_ms, 50 m)",
+  "pv": "cf = clip(0.86 * GHI / 1000, 0, 1)"
+ },
+ "units": "h, MW, MWh, kg/h, kg, USD"
+}

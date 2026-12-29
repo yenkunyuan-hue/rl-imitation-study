@@ -1,0 +1,21 @@
+"""arm B before the play. 1: E's price in place of B's = J exactly. 2: like for like: closing price of the courses issued 24 h earlier, mean over the 17 (weights), against the real price of the same real hour; nets that did not see the year"""
+import sys, torch
+from rl1 import fuse as F
+from rl1.core import fate as T
+from rl1.lam import CC, pi_of
+from rl1.p15 import World, PO, HELD15
+k = int(sys.argv[1]); fs = sorted(T.O.glob(f"fate_{PO.name}_{k}_[0-9].pt")); Z = [torch.load(f) for f in fs]; YL = [y for z in Z for y in z["years"]]
+W0 = World(k, courses=False); order = [y for y in W0.years if y in YL]; del W0; torch.cuda.empty_cache(); W = World(k, only=sorted(YL)); W.nets(); dv = W.dv; C = T.Fate(W); g = torch.Generator(device=dv).manual_seed(5); r = torch.load(F.FAM / f"fuse_{k}.pt")["r"]
+u = torch.tensor([W.years.index(v) for v in order])
+pool = u.to(dv); y = pool[torch.randint(len(pool), (12,), generator=g, device=dv)]; t = torch.randint(100, 8600, (12,), generator=g, device=dv); d = torch.tensor([0, 3, 9, 15, 24, 0, 3, 9, 15, 24, 0, 3], device=dv); vt = 5000 * torch.rand(12, generator=g, device=dv); C.EPRICE = True; a = F.Roll(W, r).renew(y, t, d, vt, part=12); me = F.Roll(W, r, calm=C); C.me = me; b = me.renew(y, t, d, vt, part=12); print(f"E's price in B's place against J: largest difference {(a - b).abs().max():.3f} USD of tables up to {a.abs().max():.0f}", flush=True); C.EPRICE = False; c = me.renew(y, t, d, vt, part=12); print(f"   with B's price: mean difference {(c - a).abs().mean():.1f} USD")
+ys = torch.tensor([W.years.index(v) for v in order], device=dv); gp = torch.randperm(len(ys), generator=torch.Generator().manual_seed(3)); net_of = {ys[i].item(): j % 5 for j, i in enumerate(gp.tolist())}; o = {q: torch.cat([z[q] for z in Z]).to(dv) for q in ("t", "d", "m", "a", "vt", "lam", "U")}; o["y"] = torch.cat([torch.tensor([W.years.index(v) for v in z["years"]])[z["y"].long()] for z in Z]).to(dv); n = int(sys.argv[2]); ok = torch.nonzero(o["t"].long() > 80).flatten(); I = ok[torch.randperm(len(ok), generator=g, device=dv)[:n]]; I = I[torch.tensor([net_of[v] for v in o["y"][I].tolist()], device=dv).argsort()]; ALL = C.nets; R = []
+for i in I.split(8):
+    for q in set(net_of[v] for v in o["y"][i].tolist()):
+        j = i[torch.tensor([net_of[v] == q for v in o["y"][i].tolist()], device=dv)]; C.nets = [ALL[q]]; y, d, vt = o["y"][j], o["d"][j].long(), o["vt"][j].float(); t = o["t"][j].long(); t0 = t - 24; w, s, wt = F.chosen(W, y, t0, d, 17); B, K = wt.shape; pw, ps = W.past(y, t0, 47); f = lambda p, x: torch.cat([p[:, None].expand(-1, K, -1), x], 2).flatten(0, 1); XW, XS = f(pw, w), f(ps, s); rp = lambda x: x.repeat_interleave(K, 0); e = rp(t); q_ = W.row[rp(y)]; V = W.at(W.E(F.window_of(XW[:, 23:71], XS[:, 23:71], W.st.hod[q_, e], W.st.doy[q_, e]), W.cap[rp(d)]), rp(vt)); le, _, lam = C.lam(V, XW[:, 23:71], XS[:, 23:71], W.st.hod[q_, e], W.st.doy[q_, e], rp(d), rp(vt), XW[:, 71:119], XS[:, 71:119])
+        al = torch.arange(B, device=dv); pk = lambda v: (v.view((B, K) + v.shape[1:]) * wt[:, :, None, None, None]).sum(1)[al, :, o["m"][j].long(), o["a"][j].long()]
+        pw1, ps1 = W.past(y, t, 48); fw, fs_ = W.truth(y, t, 48); r1 = W.row[y]; V1 = W.at(W.E(F.window_of(pw1, ps1, W.st.hod[r1, t], W.st.doy[r1, t]), W.cap[d]), vt); l1, _, b1 = C.lam(V1, pw1, ps1, W.st.hod[r1, t], W.st.doy[r1, t], d, vt, fw, fs_); p1 = lambda v: v[al, :, o["m"][j].long(), o["a"][j].long()]; R.append(torch.stack([o["lam"][j].float(), pk(lam), pk(le.clamp(0, CC)), p1(b1), p1(l1.clamp(0, CC))]).cpu())
+R = torch.cat(R, 1); h = C.mid.cpu(); tr = R[0].clamp(0, CC); wl = (C.df.cpu().sqrt())[None].expand_as(tr)
+print(f"{PO.name} fold {k}, {len(tr)} real hours, courses issued 24 h before; USD/kg")
+for lo, hi in ((0, .03), (.03, .1), (.1, .25), (.25, .5), (.5, 1), (0, 1)):
+    M = ((h >= lo) & (h < hi))[None].expand_as(tr); w = wl[M]; m = lambda v: (v[M] * w).sum() / w.sum(); v0 = ((tr[M] - m(tr)) ** 2 * w).sum(); ex = lambda v: 1 - ((v[M] - tr[M]) ** 2 * w).sum() / v0
+    print(f"   tank {lo}-{hi}: real {m(tr):.2f} | mean over the courses: B {m(R[1]):.2f}, E {m(R[2]):.2f} | variance explained: B over courses {ex(R[1]):.3f}, E over courses {ex(R[2]):.3f} | with the real 24 + 48 h: B {ex(R[3]):.3f}, E {ex(R[4]):.3f}", flush=True)
