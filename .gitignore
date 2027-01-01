@@ -1,7 +1,7 @@
 __pycache__/
 *.pyc
 logs/
-out/
+/out/
 cache/
 work/
 in/
@@ -13,3 +13,5 @@ data/RL1_MILP_dataset/*
 *.npy
 *.npz
 *.sif
+# the weights of the final method
+!rl_network/weights/**/*.pt

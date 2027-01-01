@@ -6,6 +6,7 @@ from .. import fores, fuse as F, params as P
 from ..common import KEYS, PL, Own, start as start_state
 from ..grid import Grid
 from ..hist import OUT
+from ..common import FOLD
 from ..p15 import EH, HELD15, NMIN, PO, STOP, World
 from .game import ZS, feats, profile
 from .lines import O
@@ -28,7 +29,7 @@ class Stance:
 
 @torch.no_grad()
 def play(a):
-    W = World(a.fold, only=HELD15[a.fold]); W.nets(); st, dv, k = W.st, W.dv, a.fold; te = F.pools(W)[1]; te = torch.tensor([i for i in te.tolist() if W.years[i] in HELD15[k]], device=dv); te = te[[int(v) for v in a.sub.split(",")]] if a.sub else te; n = len(te); Yn = [W.years[i] for i in te.tolist()]; o_ = torch.load(OUT / f"twotables_c{k}N4_u{STOP[k]}.pt", map_location=dv); d = torch.tensor(PL, device=dv).repeat_interleave(n); y = te.repeat(5); r = W.row[y]; own = Own(o_["now"], o_["years"], torch.arange(5, device=dv).repeat_interleave(n), st.source_year[r]); T = 240 if a.smoke else 8760; tic = time.time(); Grid.LOW = True; calm = None
+    f = PO / f"{'exam' if a.exam else 'held'}_{'J'}_{a.fold}_r{a.name}.pt"; assert not (a.exam and f.exists()), 'the exam is played once'; W = World(a.fold, only=FOLD[a.fold] if a.exam else HELD15[a.fold]); W.nets(); st, dv, k = W.st, W.dv, a.fold; te = len(W.train) + torch.arange(len(W.years) - len(W.train), device=dv) if a.exam else F.pools(W)[1]; te = torch.tensor([i for i in te.tolist() if W.years[i] in (FOLD if a.exam else HELD15)[k]], device=dv); te = te[[int(v) for v in a.sub.split(",")]] if a.sub else te; n = len(te); Yn = [W.years[i] for i in te.tolist()]; o_ = torch.load(OUT / f"twotables_c{k}N4_u{STOP[k]}.pt", map_location=dv); d = torch.tensor(PL, device=dv).repeat_interleave(n); y = te.repeat(5); r = W.row[y]; own = Own(o_["now"], o_["years"], torch.arange(5, device=dv).repeat_interleave(n), st.source_year[r]); T = 240 if a.smoke else 8760; tic = time.time(); Grid.LOW = True; calm = None
     if a.arm == "B": from .fate import Fate; calm = Fate(W)
     me = F.Roll(W, torch.load(F.FAM / f"fuse_{k}.pt")["r"], nc=a.nc, calm=calm); calm is None or setattr(calm, "me", me); me.hours = a.hours; S = Stance(W, y, d, a.off, a.bands) if a.arm == "A" else None; part = a.part
     def pick(t, s):
@@ -36,11 +37,14 @@ def play(a):
         vt = P.C_SHORT * own(t // 24, (8800 - s["prod"]).float()); tt = torch.full((len(r),), t, device=dv)
         if S: me.pay = S(t, s, vt).repeat_interleave(17).view(-1, 1, 1, 1)
         J = me.renew(y, tt, d, vt, part=part)[0]; return W.G.act(d, s, st.cf_wind[r, t], st.cf_pv[r, t], J[..., None], vt).double()
-    fores.FULLREC, fores.REC = True, []; o = {z: v.cpu() for z, v in fores.play(W.G.pl, d, st.cf_wind[r, :T], st.cf_pv[r, :T], start_state(W.G.pl.caps[d]), pick).items() if z in KEYS}; f = PO / f"held_J_{k}_r{a.name}.pt"
+    fores.FULLREC, fores.REC = True, []; o = {z: v.cpu() for z, v in fores.play(W.G.pl, d, st.cf_wind[r, :T], st.cf_pv[r, :T], start_state(W.G.pl.caps[d]), pick).items() if z in KEYS}
+    if a.exam:
+        assert not set(Yn) & set(W.train), 'exam years in training'
+        if a.smoke: print('exam path works', Yn, tuple(r.shape), f.name); return
     if not a.smoke: torch.save(dict(res=o, years=Yn, log=torch.stack(S.log) if S else None, arm="J", low=True, nc=a.nc, lam=1.0, r=me.r, pay=0.0, ref=None, by=a.arm, hours=a.hours), f); torch.save(dict(x=torch.stack(fores.REC, 2), what=("tank kg", "methanol kg", "unserved kWh", "cold starts", "battery kWh", "load", "warm modules"), years=Yn, plants=PL), PO / f"hours_{f.name}")
     else: torch.save(torch.stack(fores.REC, 2), O / f"smoke_{a.name}_{k}.pt")
-    print(f"{PO.name} fold {k} held {Yn} arm {a.arm} {a.name}: settled {o['settled'].mean():.2f}, by plant {[round(v, 1) for v in o['settled'].view(5, n).mean(1).tolist()]}, shortage {o['short'].mean():.2f} unserved {o['uns'].mean():.2f} cold {o['coldc'].mean():.2f} | {time.time() - tic:.0f} s", flush=True)
+    print(f"{PO.name} fold {k} {"exam" if a.exam else "held"} {Yn} arm {a.arm} {a.name}: settled {o['settled'].mean():.2f}, by plant {[round(v, 1) for v in o['settled'].view(5, n).mean(1).tolist()]}, shortage {o['short'].mean():.2f} unserved {o['uns'].mean():.2f} cold {o['coldc'].mean():.2f} | {time.time() - tic:.0f} s", flush=True)
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("--arm", required=True); ap.add_argument("--fold", type=int, default=2); ap.add_argument("--name", default=""); ap.add_argument("--part", type=int, default=25); ap.add_argument("--off", action="store_true"); ap.add_argument("--bands", action="store_true"); ap.add_argument("--smoke", action="store_true"); ap.add_argument("--nc", type=int, default=17); ap.add_argument("--sub", default="", help="0,1,2: only these withheld years"); ap.add_argument("--hours", type=int, default=24, help="length of the courses before E closes them (arm J: 48 = control of arm B)"); a = ap.parse_args(); a.name = a.name or dict(A="gameA", B="fateB", J="J")[a.arm]; play(a)
+    ap = argparse.ArgumentParser(); ap.add_argument("--arm", required=True); ap.add_argument("--fold", type=int, default=2); ap.add_argument("--name", default=""); ap.add_argument("--part", type=int, default=25); ap.add_argument("--off", action="store_true"); ap.add_argument("--bands", action="store_true"); ap.add_argument("--smoke", action="store_true"); ap.add_argument("--exam", action="store_true", help="left-out years of the fold, once"); ap.add_argument("--nc", type=int, default=17); ap.add_argument("--sub", default="", help="0,1,2: only these withheld years"); ap.add_argument("--hours", type=int, default=24, help="length of the courses before E closes them (arm J: 48 = control of arm B)"); a = ap.parse_args(); a.name = a.name or dict(A="gameA", B="fateB", J="J")[a.arm]; play(a)

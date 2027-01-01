@@ -24,7 +24,7 @@ from .sim import Sim
 from .store import Store
 
 STOP = {1: 3500, 2: 3000, 3: 4500, 4: 2500}; L7 = 168; HC = 72; K = 17; EH = 0.052                        # EH: MWh per kg of hydrogen, rough, only for scaling
-DEG = {"p15_b066": 0.66, "p15_b033": 0.33, "p15_b000": 0.0, "p15w_b066": 0.66, "p15w_b033": 0.33, "p15w_b000": 0.0, "p15w2_b066": 0.66, "p15w2_b033": 0.33, "p15w2_b000": 0.0, "p15wh_b066": 0.66, "p15wh_b033": 0.33, "p15wh_b000": 0.0, "p15wh3_b066": 0.66, "p15wh3_b033": 0.33, "p15wh3_b000": 0.0}.get(PO.name, 1.0); CLEAN = PO.name.startswith("p15w")          # CLEAN: courses of rl1/path72.py, 17 picked by the 24-h deficit only, nothing moved after drawing
+DEG = {"p15_b066": 0.66, "p15_b033": 0.33, "p15_b000": 0.0, "p15w_b066": 0.66, "p15w_b033": 0.33, "p15w_b000": 0.0, "p15w2_b066": 0.66, "p15w2_b033": 0.33, "p15w2_b000": 0.0, "p15wh_b066": 0.66, "p15wh_b033": 0.33, "p15wh_b000": 0.0, "p15wh3_b066": 0.66, "p15wh3_b033": 0.33, "p15wh3_b000": 0.0, "p15wh3_s000": 0.0}.get(PO.name, 1.0); CLEAN = PO.name.startswith("p15w")          # CLEAN: courses of rl1/path72.py, 17 picked by the 24-h deficit only, nothing moved after drawing
 NMIN = P.SP_MEOH * P.M_MIN + EH * P.GAMMA * P.M_MIN; NFULL = P.SP_MEOH * P.D_MEOH + EH * P.GAMMA * P.D_MEOH; HELD15 = {1: (1984, 1993, 2002, 2006, 2016), 2: (1984, 1993, 2002, 2006, 2018), 3: (1984, 1993, 2002, 2006, 2016), 4: (1984, 1993, 2002, 2005, 2016)}      # training years withheld from b, to see if it holds
 
 
@@ -122,7 +122,7 @@ class World:
         from .n4 import Outlook
         from .vnet import VNet
         def get(tag, nf): ck = torch.load(OUT / f"{tag}.pt", map_location=self.dv); assert not set(int(v) for v in ck["years"].split(",")) & set(FOLD[self.k]); n = VNet(self.G6, ck["model"]["cmu"], ck["model"]["csd"], False, nf).to(self.dv).eval(); n.load_state_dict(ck["model"]); return n.requires_grad_(False), [int(v) for v in ck["years"].split(",")]
-        self.E = get(f"c{self.k}E", 0)[0]; self.N4, ys = get(f"c{self.k}N4_u{STOP[self.k]}", 36); self.O = Outlook(self.st, self.st.wid[self.row], self.k, ys, seed=1)
+        import os; self.E = get(os.environ.get("ENET", f"c{self.k}E"), 0)[0]; self.N4, ys = get(f"c{self.k}N4_u{STOP[self.k]}", 36); self.O = Outlook(self.st, self.st.wid[self.row], self.k, ys, seed=1)
 
     def at(self, V, vt):
         """[B,grid,6 prices] at the tonne price vt [B]"""

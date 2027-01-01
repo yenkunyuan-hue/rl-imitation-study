@@ -19,7 +19,7 @@ from scipy.sparse import coo_matrix
 import plant, sweep
 from rolling_lp import DES, FC, FOLDS, YEARS, SHORT, CM, LOSS, RAMP, K, ix, MW, O, SL, IC, GA, UNS, START, MLO, MUP
 FC = os.environ.get("FCDIR", FC)
-from roll6 import tables, FLOOR, EXTRA
+from roll6 import tables, FLOOR, EXTRA, ENDV
 SC = os.environ.get("SCEN", "work/courses/"); PAT = os.environ.get("SCENPAT", "GMcf"); VAL = "data/lp/value_E_GMcf_%d.npz"
 
 
@@ -89,7 +89,7 @@ class Scen:
             z = K * B + Q * k + np.arange(Q); up[z] = sh; b = 1 + k * (L - 1) + L - 2; row([(int(a), 1) for a in z] + [(K * b + ix["H"], -1)], 0, 0); c[K * b + ix["E"]] = -60
         if tree:                                          # x of course k = x of course k + 1; switched on and off by the row bounds
             b = lambda k, t: K * (k * (L - 1) + t); s.eq = np.array([[[row([(b(k, t) + ix[v], 1), (b(k + 1, t) + ix[v], -1)], -INF, INF) for v in (("mm", "pem", "on", "sb", "ch", "dis", "H") if tree == "T" else ("mm", "on", "sb"))] for k in range(S - 1)] for t in range(1, NT + 1)], "i4")
-        s.c = c; s.v0 = np.array([90., 40, 15, 11, 5]); A = coo_matrix((vv, (rr, cc)), shape=(len(rl), n)).tocsc(); lp = highspy.HighsLp()
+        s.c = c; s.v0 = ENDV.copy(); A = coo_matrix((vv, (rr, cc)), shape=(len(rl), n)).tocsc(); lp = highspy.HighsLp()
         lp.num_col_, lp.num_row_, lp.col_cost_, lp.col_lower_, lp.col_upper_, lp.row_lower_, lp.row_upper_ = n, len(rl), c, lo, up, np.array(rl, float), np.array(ru, float)
         lp.a_matrix_.format_ = highspy.MatrixFormat.kColwise; lp.a_matrix_.start_, lp.a_matrix_.index_, lp.a_matrix_.value_ = A.indptr, A.indices, A.data
         s.h = highspy.Highs(); s.h.setOptionValue("output_flag", False); s.h.setOptionValue("threads", 1); s.h.passModel(lp); s.all = np.arange(n, dtype="i4"); s.ic = K * np.arange(B, dtype="i4") + ix["curt"]; s.im = K * np.arange(B) + ix["mm"]

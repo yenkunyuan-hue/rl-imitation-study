@@ -78,6 +78,7 @@ def chosen(W, y, t0, d, n):
     if n == 17: w, s, wt = W.courses(y, t0, d); return w[..., :72], s[..., :72], wt
     from .p15 import HC, NC
     B, j, dv, x, c = len(y), t0 // STEP, W.dv, W.st.cf_pv, W.cap[d]; w = W.Hw[y, j].float() / 255; ix = W.Sx[y, j].long(); r = W.tr[ix // 31]; h0 = (t0[:, None, None] + 1 + 24 * torch.arange(7, device=dv) + 24 * (ix % 31 - 15)) % 8760; s3 = x[r[:, :, :3, None], (h0[:, :, :3, None] + torch.arange(24, device=dv)) % 8760].float().flatten(2)
+    if n >= 1000: from .reduce import reduced; return reduced(w, s3, y, t0, n)          # batch 26: scenario reduction, unequal weights
     if n == 256: return w, s3, torch.full((B, NC), 1 / NC, device=dv)
     w4 = W.Dw[y, j].float()[:, :, 3:] / 255; s4 = W.cum[1][ix[:, :, 3:] // 31, h0[:, :, 3:] + 24]; cw, cs = c[:, :1, None], c[:, 1:2, None]; g = NMIN - (w * cw + s3 * cs); g4 = (NMIN - (w4 * cw + s4 * cs)) * 24; up = lambda v: v.amax(-1).clamp(min=0); c1, c2, c4 = g[..., :24].cumsum(-1), g[..., 24:].cumsum(-1), g4.cumsum(-1); e1, e2 = c1[..., -1:], c2[..., -1:]; m1, m2 = up(c1), torch.maximum(up(c2), up(e2 + c4))
     tot = torch.maximum(m1, e1[..., 0] + torch.maximum(c2.amax(-1), (e2 + c4).amax(-1))).clamp(min=0); a1, a2, tot = m1 + 4e-5 * e1[..., 0], m2 + 7e-6 * (e2 + c4)[..., -1], tot + 6e-6 * (e1 + e2 + c4)[..., -1]; wst = tot.argmax(1); o1 = a1.argsort(1, descending=True).view(B, 4, 64); S = 16 if n < 0 else 64; z = 256 // S; o2 = o1.gather(2, a2[:, None].expand(-1, 4, -1).gather(2, o1).argsort(2, descending=True)).view(B, S, z)

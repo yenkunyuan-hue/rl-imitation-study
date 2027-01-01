@@ -20,13 +20,14 @@ STEPS = {**STEPS, 48: [1] * 48, 72: [1] * 72, 168: [1] * 72 + [6] * 16}   # hour
 
 
 EXTRA = float(os.environ.get("EXTRA", 0))        # year-end rule: aim at 8760 + EXTRA tonnes in the price of a tonne
+ENDV = np.array([float(x) for x in os.environ.get("ENDV", "90,40,15,11,5").split(",")])          # value of hydrogen at the end of the window, USD/kg, five tank classes (batch 34: refitted on 1982-2004)
 FLOOR = np.r_[90., 65, 40, np.zeros(7)]          # VR: the same 10% reserve as in the table, on top of V
 
 
 class Win(Window):
     def __init__(s, d, steps, res, early):
         super().__init__(d, steps, 1.); q = 1 - res; sh = np.array([res / 3, res * 2 / 3, q * .25, q * .35, q * .4]) * s.Ct; s.h.changeColsBounds(5, s.z.astype('i4'), np.zeros(5), sh)
-        s.pw = np.array(s.power, 'i4'); s.zero = np.zeros(len(steps)); s.v0 = np.array([90., 40, 15, 11, 5]); s.h.changeColsCost(s.L, s.ic, early * (1 - np.arange(s.L) / s.L) * s.dt)
+        s.pw = np.array(s.power, 'i4'); s.zero = np.zeros(len(steps)); s.v0 = ENDV.copy(); s.h.changeColsCost(s.L, s.ic, early * (1 - np.arange(s.L) / s.L) * s.dt)
 
     def curve(s, d):                                                     # ten tank segments whose values are set every hour
         n = s.h.getNumCol(); s.h.changeColsBounds(5, s.z.astype('i4'), np.zeros(5), np.zeros(5)); r = s.h.getNumRow() - 1
@@ -89,7 +90,7 @@ def run(a):
 
 
 def tables(M, c, y, i):
-    m = np.array([M[f"{os.environ.get('TAB', c)}|{v}|{i}"] for v in ([int(q) for q in os.environ["TRAINY"].split(",")] if os.environ.get("TRAINY") else [v for v in YEARS if v not in next(f for f in FOLDS if y in f)])], float); return m[:, ::-1].cumsum(1)[:, ::-1]
+    m = np.array([M[f"{os.environ.get('TAB', c)}|{v}|{i}"] for v in ([int(q) for q in os.environ["TRAINY"].split(",") if not (os.environ.get("LEAVEOUT") and int(q) == y)] if os.environ.get("TRAINY") else [v for v in YEARS if v not in next(f for f in FOLDS if y in f)])], float); return m[:, ::-1].cumsum(1)[:, ::-1]
 
 
 if __name__ == "__main__":

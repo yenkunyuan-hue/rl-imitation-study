@@ -159,7 +159,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--tag", required=True); ap.add_argument("--load", action="store_true"); ap.add_argument("--hours", type=float, default=9.0)
     ap.add_argument("--B", type=int, default=32); ap.add_argument("--L", type=int, default=168); ap.add_argument("--nH", type=int, default=48); ap.add_argument("--every", type=int, default=500)
     ap.add_argument("--seed", type=int, default=0); ap.add_argument("--smoke", action="store_true"); ap.add_argument("--ema", type=float, default=0.99)
-    ap.add_argument("--charge", action="store_true"); ap.add_argument("--size", action="store_true"); ap.add_argument("--true24", action="store_true"); ap.add_argument("--branch", action="store_true"); ap.add_argument("--policy", action="store_true"); ap.add_argument("--tau", type=float, default=30.0); ap.add_argument("--init", default="", help="continue from this checkpoint")
+    ap.add_argument("--charge", action="store_true"); ap.add_argument("--size", action="store_true"); ap.add_argument("--wide", action="store_true", help="Ew: rl1/gapmap/wide.py"); ap.add_argument("--fine", type=int, default=0, help="Ew2, batch 28: tank intervals above 80 % cut into this many"); ap.add_argument("--back", action="store_true", help="with --fine: the top keeps its old share of the loss"); ap.add_argument("--big", type=float, default=0.0, help="plants with tanks above this many kg twice as often, weight one half"); ap.add_argument("--true24", action="store_true"); ap.add_argument("--branch", action="store_true"); ap.add_argument("--policy", action="store_true"); ap.add_argument("--tau", type=float, default=30.0); ap.add_argument("--init", default="", help="continue from this checkpoint")
     ap.add_argument("--years", default="", help="common test: train on these source years only, no internal test, checkpoints _u{u}"); ap.add_argument("--qtag", default="Q24"); ap.add_argument("--updates", type=int, default=0, help="learning rate by updates of this many instead of by time"); ap.add_argument("--stop", type=int, default=0)
     ap.add_argument("--jitter", type=float, default=0.0, help="test only: relative noise on the targets, to see how rounding grows"); ap.add_argument("--slow", action="store_true", help="old hour-by-hour sweep"); ap.add_argument("--seven", action="store_true", help="N7: N5 + need and room, long calms three times as often"); ap.add_argument("--tune", type=int, default=0, help="with --init: this many more updates from the checkpoint on, a third of the learning rate of its place in the schedule"); ap.add_argument("--full", action="store_true", help="with --tune: the full learning rate of its place in the schedule, i.e. the training goes on"); ap.add_argument("--focus", action="store_true", help="half of the paths on the plants 0 3 9 15 24"); ap.add_argument("--rich", action="store_true", help="N1: paths at or before calms of 85 h and more ten times as often, weight 1/10"); ap.add_argument("--long", type=int, default=0, help="N2: long past and own outlook as inputs; number of the fold"); ap.add_argument("--two", action="store_true", help="N5: with --own, the two-level outlook (rl1/n5.py)"); ap.add_argument("--own", type=int, default=0, help="N4: outlook of the own module (rl1/n4.py) as input; number of the fold")
     a = ap.parse_args(); dev = "cuda"; OUT.mkdir(exist_ok=True); torch.manual_seed(a.seed); globals()["QTAG"] = a.qtag; assert not a.years or (a.updates and a.stop and (a.init or a.qtag != "Q24"))
@@ -175,7 +175,10 @@ def main():
     dmap = torch.full((int(alld.max()) + 1,), -1, device=dev); dmap[alld] = torch.arange(len(alld), device=dev); trd = dmap[seen]
     gen = torch.Generator(device=dev).manual_seed(a.seed); allc = caps
     if a.size: P.N_MAX = 16; allc = torch.cat([caps, new_plants(64 if a.smoke else 4096, gen, dev)]); trd = torch.arange(len(caps), len(allc), device=dev)
-    G = Grid(Plants(allc), a.nH, joint=not a.load); capf = allc.float()
+    if a.wide: from .gapmap.wide import plants as wide; assert a.years and not a.size and not a.focus; allc = torch.cat([caps, wide(caps, trd, 64 if a.smoke else 4096, gen, dev)]); trd = torch.arange(len(caps), len(allc), device=dev); print("wide plants, smallest and largest:", allc[trd].amin(0).tolist(), allc[trd].amax(0).tolist(), flush=True)
+    G = Grid(Plants(allc), a.nH, joint=not a.load); capf = allc.float(); G48 = G
+    if a.fine: from .design.fine import Fine; assert a.years and not a.load and not a.charge and not a.init; G = Fine(Plants(allc), a.nH, k=a.fine); print("tank levels", len(G.f), "above 80 %:", [round(x, 4) for x in G.f[G.f > .8].tolist()], "share of the tank loss from", round(float(G.f[G.i0]), 3), "on:", round(float((G.wi[G.i0:].sum() if a.back else torch.tensor(float(len(G.wi) - G.i0))) / len(G.wi)), 3), flush=True)
+    big = 1.0 + (capf[trd][:, 4] > a.big).float() if a.big else None; big is None or print("plants with a large tank:", float((big > 1).float().mean()), flush=True)
     ex = torch.tensor(HELD + (2014, 2015), device=dev)
     wid = torch.nonzero(~st.w_val & ~(st.source_year[st.w_run][:, None] == ex[None]).any(1)).flatten()                # weather series, siblings included
     if a.years: ys = [int(x) for x in a.years.split(",")]; assert not set(ys) & {2014, 2015}; wid = torch.nonzero(~st.w_val & torch.isin(st.source_year[st.w_run], torch.tensor(ys, device=dev))).flatten(); print("trains on the source years", sorted(set(st.source_year[st.w_run[wid]].tolist())), "encoder", a.qtag, flush=True)
@@ -187,6 +190,7 @@ def main():
         ck = torch.load(OUT / f'{a.init}.pt', map_location=dev); miss = net.load_state_dict(ck['model'], strict=False); print('continued from', a.init, 'update', ck['u'], 'not in it:', len(miss.missing_keys), 'unexpected:', len(miss.unexpected_keys))
         if a.charge: net.coefw.load_state_dict(net.coef.state_dict())
     ema = copy.deepcopy(net).requires_grad_(False)
+    std = {q: v for q, v in VNet(G48, net.cmu, net.csd, False, 0).to(dev).state_dict().items() if q in ('xy', 'c0')} if a.fine else {}          # saved with the usual levels
     if a.rich or a.long:
         assert a.years and not (a.charge or a.branch or a.policy or a.size or a.true24)
         from .longview import Past, Long, checks
@@ -230,7 +234,7 @@ def main():
     every = 10 if a.smoke else a.every
 
     def keep(u):
-        if a.years: torch.save(dict(model=ema.state_dict(), u=u, years=a.years, long=a.long, own=a.own, two=a.two, seven=a.seven), OUT / f"{a.tag}_u{u}.pt"); return 0.0
+        if a.years: torch.save(dict(model={**ema.state_dict(), **std}, u=u, fine=a.fine, back=a.back, big=a.big, years=a.years, long=a.long, own=a.own, two=a.two, seven=a.seven), OUT / f"{a.tag}_u{u}.pt"); return 0.0
         c = test(u, (u // every) % 4 == 0 or a.smoke); torch.save(dict(model=ema.state_dict(), u=u, held=c), OUT / f"{a.tag}_last.pt")
         if a.size and a.policy: torch.save(dict(model=ema.state_dict(), u=u, held=c), OUT / f"{a.tag}_u{u}.pt")      # chosen later on new sizes, not on the old plants
         if c < best: torch.save(dict(model=ema.state_dict(), u=u, held=c), OUT / f"{a.tag}.pt")
@@ -248,6 +252,7 @@ def main():
             if u % every == 0: best = keep(u)
             continue
         w = wid[torch.randint(len(wid), (a.B,), generator=gen, device=dev)]; r = st.w_run[w]; d = plants(a.B)
+        if a.big: j = torch.multinomial(big, a.B, True, generator=gen); d = trd[j]; pw = big.mean() / big[j]
         ts = (torch.rand(a.B, generator=gen, device=dev) * st.n[r]).long(); T = (ts[:, None] + torch.arange(a.L, device=dev)[None]) % st.n[r][:, None]
         if a.own:                                           # a quarter of the paths: real years with the real outlook; the rest: any series, drawn outlook of a random quality
             n_ = a.B // 4; w = torch.cat([rw[torch.randint(len(rw), (n_,), generator=gen, device=dev)], w[n_:]]); r = st.w_run[w]; ts = (torch.rand(a.B, generator=gen, device=dev) * st.n[r]).long(); T = (ts[:, None] + torch.arange(a.L, device=dev)[None]) % st.n[r][:, None]
@@ -282,7 +287,7 @@ def main():
                 if a.charge and t > 0: J = J - (Cs[:, t] - Ws[:, t - 1])
         # M:                                                                      # the last day carries hardly any new information
         ch = cp[:, None, 4].expand(a.B, M).reshape(-1)
-        L = [(((x - y) ** 2).reshape(a.B, -1).mean(1) * (pw if a.rich or a.seven else 1.0)).mean() for x, y in zip(diffs(C[:, :M].flatten(0, 1), G.f, ch), diffs(Y[:, :M].flatten(0, 1), G.f, ch))]
+        lw = [g.view(1, -1, 1, 1, 1) for g in (G.wi, G.wl, G.wl)] if a.back else [1.0] * 3; L = [(((x - y) ** 2 * g).reshape(a.B, -1).mean(1) * (pw if a.rich or a.seven or a.big else 1.0)).mean() for x, y, g in zip(diffs(C[:, :M].flatten(0, 1), G.f, ch), diffs(Y[:, :M].flatten(0, 1), G.f, ch), lw)]
         loss = L[0] + 0.02 * L[1] + 0.005 * L[2]            # about the same weight per USD of a one-hour decision (100 kg of tank, one load level, one level of warm modules)
         if a.charge:
             X = [((x - y) ** 2).mean() for x, y in zip(diffs(Wn[:, :M].flatten(0, 1), G.f, ch), diffs(Cs[:, 1:M + 1].flatten(0, 1), G.f, ch))]; loss = loss + X[0] + 0.02 * X[1] + 0.005 * X[2]

@@ -2,6 +2,14 @@
 
 Hourly operation of an islanded power-to-methanol plant that only knows the past weather. The repository holds the plant simulator, the training code of the value networks, the generator of weather courses, the planners built on them, the evaluation, and the linear-programming baselines.
 
+## Start here: `rl_network/`
+
+`rl_network/README.md` (in Chinese) describes the structure of the whole method, the path of every module and the weights. `rl_network/weights/` holds the value networks A, B (main version) and C, the trajectory heads and the price tables. Loading test: `cp -r rl_network/weights/out . && python -m rl_network.load_example`.
+
+**Current version (1 January 2027).** Training 1981-2004, choice of the plant 2005-2015, exam 2016-2025, no folds. Programs in `rl1/design/`: `years34.py` (years and checks), `clean34.py` (weather and forecast files), `teach34.py` (foresight reference), `et34.py` (value networks), `fitr34.py` (setting r), `play34.py` (price tables, J, choice of the plant, exam). The main planner looks 48 h ahead on 256 trajectories merged to 16 (`rl1/reduce.py`).
+
+The sections below describe the earlier version with folds; its steps still hold for the forecast networks.
+
 ## The method in short
 
 1. **Value network E** (`rl1/vnet.py`): from the site's own last 48 h of wind and sun it gives the cost still to come for every state of the plant (tank level, methanol load, warm modules).
@@ -75,7 +83,7 @@ The list follows the usage lines of the files. It has not been run from an empty
 
 ## Rules of the comparison
 
-- Real years 2024-2025 are not used anywhere.
+- Current version: the years of training, plant choice and exam never overlap; the programs stop if they do.
 - Settings are chosen on training and withheld years only. The exam years are played once.
 - One set of settings for all levels of forecast quality.
 - Folds 2 and 4 share the withheld years 1984, 1993 and 2002: average the folds of the same year first, then take the error over the 7 different years.
@@ -87,6 +95,6 @@ The list follows the usage lines of the files. It has not been run from an empty
 | `data/RL1_MILP_dataset/` (only `params.json` is here) | labels of the MILP with known weather, from the separate design model (GAMSPy + CPLEX). The program that makes them is not here |
 | synthetic weather years | separate weather-generation project |
 | `../maps/` (one level above the repository) | `rl1/maps_get.py`, `rl1/maps_fine.py`, `rl1/sun_get.py` download them from NASA POWER |
-| `out/`, `cache/`: weights, courses, plays, tables | made by the steps above |
+| `out/`, `cache/`: courses, plays, tables and all weights except those in `rl_network/weights/` | made by the steps above |
 | logs | made by the jobs |
 | input folders of the LP baselines (`data/lp/`, `work/`) | course files written by `rl1/gapmap/export.py` and `rl1.p15 export`, prepared by `lp_baselines/gap_prep.py`, `clean_mean.py`, `join_halves.py` |

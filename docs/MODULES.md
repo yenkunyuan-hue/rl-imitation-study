@@ -20,6 +20,30 @@ Made from the description at the top of every file. Usage lines are in the files
 | `rl1/core/train.py` | Arm A of batch 22: the net of the gain curve A(x, z). Loss (A^ - A)^2 / se^2 (se with a floor) + cross-entropy of the first event + its hour. |
 | `rl1/critic.py` | DESIGN2 sections 1-3: critic data from 14-day continuations, value check, critic network, policy step with the critic (runs D and A). A start state = (run, hour tau, plant state before acting at tau, r). Known weather |
 | `rl1/data.py` | Read the MILP labels (train + val only, never test), clean them to net flows, pack to one file. |
+| `rl1/design/clean34.py` | Batch 34: forecast files with sun days of 2001-2004 only, for every year. Wind trajectories unchanged (files of p15wh3_b100 / r100, 2014 and 2015 new by the same code). |
+| `rl1/design/et34.py` | Batch 34: value network Et, structure, loss, optimiser, schedule and seed of Ew (rl1/vnet.py --wide), one network, real weather 1981-2004 (sun of 1981-2000 from days of 2001-2004). |
+| `rl1/design/examf.py` | Batch 24, final exam, teacher only: the 14 real left-out years in the teacher's frozen plant 301, the rolling LP's plant 300 and plant 0 (128). Rules of the stored exam rows (out/p15/exam_F_{k}_rlow.pt |
+| `rl1/design/examf32.py` | Batch 32: teacher on the 14 exam years in plant 401 (position 151), beside it 301 (157) as a check against the stored rows of batch 24/27. As rl1/design/examf.py. -> out/design/d32_exam_F.pt |
+| `rl1/design/examj.py` | Batch 27, set A: J 48 h / merged 16 on the 14 real exam years (b = 1), own frozen plant (157 = 301) and plant 0 (128), Ew and price table of the fold that saw none of them. Once. |
+| `rl1/design/export.py` | Batch 24, small files for the LP side (S1): python -m rl1.design.export -> out/share/design/: mean wind and sun of the 256 courses per year (every hour an issue), real weather, the lists of years |
+| `rl1/design/export16.py` | The 16 kept trajectories of J 48 h / merged 16 for the LP side (batch 24, 27): the 256 of every hour reduced by rl1/reduce.py exactly as J plays them, first 48 h, own weights. |
+| `rl1/design/export16x.py` | Merged-16 trajectories of the 14 exam years for the LP side, as rl1/design/export16.py. P15=p15wh3_b100 python -m rl1.design.export16x -> out/share/c16/courses16_w3_b100_{year}.npz |
+| `rl1/design/fine.py` | Batch 28: the grid of the value network with finer tank levels near the full tank, for training only. The network is a function of the level, so it is saved with the usual 48 levels. |
+| `rl1/design/fit.py` | Batch 24: smooth surface of the mean settled operating cost over the five sizes and the plant with the lowest total cost. |
+| `rl1/design/fitr34.py` | Batch 34: r of arm J again, method of rl1/fuse.py fitr + rpick (no cost |
+| `rl1/design/means.py` | Batch 27, for the rolling LP |
+| `rl1/design/plants.py` | Batch 24: plants spread evenly over the box (Sobol points, all five sizes free at once). Rows of the capacity table: 31 designs, 27 of batch 23, then these. python -m rl1.design.plants -> out/design/plants.csv |
+| `rl1/design/play.py` | Batch 24 plays, same rules as rl1/gapmap/play.py (rule B1, due 8760 t, aim 8800 t, start of the common test), on the selection years. |
+| `rl1/design/play34.py` | Batch 34, J (48 h, 256 merged to 16, Et, r of 1981-2004) and the teacher on the 40 candidates. Plants: out/c34/d34_plants.csv (plant, wind_MW, PV_MW, modules, battery_MWh, tank_t). |
+| `rl1/design/setb.py` | Batch 27, set B: years after 2020 (real, b = 1) and written years (b = 0), each a series of its own behind the store's. An item is a label such as 2021 or 2021_07 |
+| `rl1/design/slope.py` | After batch 27 (order of the design): value of hydrogen near a full tank. |
+| `rl1/design/suncheck.py` | Batch 24: is the sun put on 1981-2000 as strongly tied to the wind as the real sun is? python -m rl1.design.suncheck (needs out/design/sun.pt) |
+| `rl1/design/teach33.py` | Batch 33, teacher only: 156 known plants on plant 0's years, 2005-2020 real (A) and the 16 synthetic years behind plant 0 (B). Explains only, chooses no frozen plant. |
+| `rl1/design/teach34.py` | Batch 34, teacher on real weather. python -m rl1.design.teach34 check / run --part 0/4 / rows |
+| `rl1/design/twin.py` | Batch 28, check 1: is the value network's slope near the full tank right for ITS OWN policy? Training years of the fold (real series) only. A grid |
+| `rl1/design/world.py` | Batch 24: weather and courses of the selection years 1981-2000 (without 1984, 1993). Real wind; courses of head w3, each year by a head that did not see it (files of p15wh3_b100) |
+| `rl1/design/years.py` | Batch 24: the selection years, looked at by their weather only. python -m rl1.design.years |
+| `rl1/design/years34.py` | Batch 34: one cut of the years for everything. Printed by every program; stops on an overlap. |
 | `rl1/eval2.py` | DESIGN2 section 7: one table per policy. val = real 2021-2023 x 31 plants, hard mode. Main yardstick: ONE delivery per year, unserved at 2000 USD/MWh, month targets by the seasonal shares of the train labels. Second |
 | `rl1/extremes.py` | DESIGN2 section 4: extreme weather classes in TRAIN weather (never val, never test). Daily values = means over the 24 hours of a calendar day (first 365 days of a trajectory). L long lull |
 | `rl1/fair.py` | Equal-footing check for overfitting to the train weather (evaluation only, annual settlement, unserved 2000, shortage 5000). View 1, same 31 plants on every weather year |
@@ -65,6 +89,7 @@ Made from the description at the top of every file. Usage lines are in the files
 | `rl1/realplant/prof.py` |  |
 | `rl1/realplant/run.py` | Batch 21: planners with the true weather of the whole year, played hour by hour in plant R. Withheld years of folds 2 and 4 x five plants. |
 | `rl1/realplant/test1.py` | test 1: all effects off, random actions, the same state every hour: RPlant.step against Sim.step. test 2: balances with all effects on. test 3: check values of the curve (kWh/kg at 10 % load and full load) |
+| `rl1/reduce.py` | Batch 26: scenario reduction (fast forward selection, Heitsch and Roemisch). The 256 trajectories of an hour are worth 1/256 each; k of them are kept, every other one gives its probability to the kept one nearest to it. |
 | `rl1/s1.py` | Batch 10, S1: decide with 17 possible weather courses. The network E stays as it is (action, value C); only the value of the next state changes |
 | `rl1/selector.py` | F2-24: B24 frozen. 8 sampled 3-h paths -> 8 plans; candidate 9 = "keep last hour's plan" (shifted by one hour). |
 | `rl1/settle.py` | Settled annual cost: plain cost + correction for the change of the tank over the year. m = (H_start - H_end) / 0.19576 / 1000 t of methanol; shortage = max(0, req - made + m) x 5000 |
@@ -93,6 +118,7 @@ Kept for the record. The final method does not need them.
 | `rl1/checks4.py` | DESIGN3 section 1a: a tank rule with two numbers, no network, no training. methanol load m = hydrogen above the reserve, used up in `tau` hours |
 | `rl1/control6.py` | Batch 6 control: who chooses the load, who the electrolyser. usage: python -m rl1.control6 <E tag> |
 | `rl1/core/pay.py` | Arm C of batch 22: S1-min over 17 courses, 24 h, closed by E, but what a course knows ahead is charged. |
+| `rl1/core/prec.py` | Does rounding cost J anything? J 24 h / 17 courses on withheld years, played as rl1/core/play.py does, with other arithmetic after E's network. --mode f32: as stored / f64 |
 | `rl1/core/teacher.py` | Arm C of batch 22, THE TEACHER PAYS: the known real year, but what it knows ahead is charged. charge after hour t |
 | `rl1/course.py` | Batch 10, S0: ceiling of all methods that decide with weather courses. The TRUE next H hours are the only course, closed by C of the network after them. Every 3 hours one backward sweep over the course and all states |
 | `rl1/diag.py` | Batch 11, free checks: where E loses. E alone and S0 (true next 24 h, policy inside) replayed on the real left-out plant-years with an energy account of every hour. usage |
@@ -105,7 +131,10 @@ Kept for the record. The final method does not need them.
 | `rl1/floor.py` | Section D of batch 16: how much is left for ANY method with our information. Backward sweep with the weather known, but every step pays for what it learns ahead of time (Brown, Smith, Sun 2010) |
 | `rl1/g2.py` | Batch 7, G2: search over plant sizes with one operator for all plants (E or E trained on new sizes), beside the foresight sweep. Candidates |
 | `rl1/gap.py` | Where the gap to foresight arises. For every hour of a run: r_t = cost of the hour + J(state after) - J(state before), J = backward sweep of that plant-year with the weather known, at ONE fixed tonne price per plant-year |
+| `rl1/gapmap/export64.py` | 64 courses (65 with the worst one, own weights) of the exam years for the LP side, first 48 h (as J 48 h plays them). P15=p15wh3_b100 python -m rl1.gapmap.export64 --fold 1 -> out/share/c64/courses64_w3_{level}_{year}_p{1-6}.npz |
+| `rl1/gapmap/wide.py` | Ew: E for a wider range of plants (prepared 29 Dec, runs only if the price check of batch 23 says 'not judged' at half a tank). Same network, recipe and number of updates as E. Plants |
 | `rl1/gefs_fetch.py` | Fetch archived public NOAA GEFS control forecasts (00 UTC run, 3-hourly, lead 3-54 h) for the grid point nearest to the site (DESIGN4 addition, F24 cells). Only single GRIB messages are read by HTTP Range |
+| `rl1/lists.py` | Three separate lists of years, checked at the start of every run: training years, held-out years (choices and batch scores), exam years of the fold. |
 | `rl1/month.py` | Batch 9, T: is a known energy of the next 30 days worth anything in the price of a tonne? Evaluation only, with a finished E (or other network) of a fold. Normal |
 | `rl1/n4swap.py` | N4 (or any method of common.py) with F's tonne price table: evaluation only, the 70 real years. The tables come from rl1/whyE.py swap (whyE_{k}.pt, saved plant by plant); only the price of a missing tonne changes. |
 | `rl1/n6.py` | Batch 11, N6: N5 (two-level outlook as input) with the battery level as a state, keep-warm from the battery, and the value as a sum of three heads by cost type |
@@ -115,6 +144,10 @@ Kept for the record. The final method does not need them.
 | `rl1/newsize.py` | Does training on random sizes (G2) help on sizes that were never trained? 256 new plants (the search's candidates, seed 1) x left-out years 2008 / 2013 / 2019, one pass, the SAME price table for every network (E snapshot's own years, the played year left out). |
 | `rl1/p15deg.py` | Outlook made worse step by step: mean of the courses = own + b (module - own), b = 1, .66, .33, 0 |
 | `rl1/path72d.py` | Middle levels of the uncertainty test: the level is the AGE OF THE MAPS, 6 h or 12 h older than in b = 1 (24 and 48 h were measured first: they know nothing beyond the own site); the own site stays hourly up to now. |
+| `rl1/path72r.py` | Batch 27, set B1: maps, module output and trajectories (b = 1) of the real years 2021-2025, by the code of the years before: map module 'Two' (as 2005-2020), own-site ridge, head w3, days 4-7. Nothing is trained here. |
+| `rl1/path72s.py` | Batch 24 : forecasts from the own site only. Head w3 at b = 0, fed with nothing but the site's own past: wind speed at 50 m and the power made from it (720 h), calendar. No wind direction, no pressure, no map, no other station. |
+| `rl1/path72x.py` | Batch 27, set B2: forecasts for the expanded (written) years of kasso_dataset1.zip, model new_network. There are no maps for them |
+| `rl1/path72y.py` | Batch 30, step 1: forecasts WITHOUT maps (b = 0) for the real years 2021-2025, as for the expanded years (rl1/path72x.py: head w3 at b = 0, speed-only own-site ridge). Past of the first hours = the real December before. |
 | `rl1/pick.py` | Batch 7: is a plant chosen with a known future worse to run? Choice on 5 train years only (2005/09/12/17/20), frozen; then the picks are operated by E, G6 and the foresight sweep on 2021-2023 and on the 9 other real train years. |
 | `rl1/prices.py` | Batch 14, step 1: the price network. The LP decides the hour, the network says what is left at the end of its window (24 h ahead). |
 | `rl1/reconcile.py` | Step 2: replay the cleaned labels through the hard-mode simulator with annual settlement, compare with the labels. Also a stress TEST with random actions (invariants only; not a result). |

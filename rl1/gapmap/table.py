@@ -10,7 +10,13 @@ from ..p15 import STOP
 from . import plants as Q
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("--fold", type=int, required=True); ap.add_argument("--part", default="0/2"); ap.add_argument("--base", action="store_true"); ap.add_argument("--noext", action="store_true"); a = ap.parse_args(); i, n = [int(v) for v in a.part.split("/")]
+    ap = argparse.ArgumentParser(); ap.add_argument("--fold", type=int, required=True); ap.add_argument("--part", default="0/2"); ap.add_argument("--base", action="store_true"); ap.add_argument("--noext", action="store_true"); ap.add_argument("--wide", action="store_true", help="Ew plays its own training years, all 30 plants -> tablew_{k}_{i}of{n}.pt"); a = ap.parse_args(); i, n = [int(v) for v in a.part.split("/")]
+    if a.wide:
+        from .wide import years
+        with torch.no_grad():
+            st = Store("cuda"); k = a.fold; G = Grid(Plants(Q.caps(st)), 48, joint=True); val, ck = C.netval(st, G, f"c{k}Ew_u{STOP[k]}", k); Y = years(k); assert sorted(int(y) for y in ck["years"].split(",")) == Y; rows = Q.ROW[i::n]; pt = torch.tensor(rows, device=st.dev); tr = torch.cat([series(st, y) for y in Y]); ys = st.source_year[tr]
+            full = C.grid_run(st, G, val, pt, tr, None, 512, 8760, "Ew, training years, price 5000")["F"].to(st.dev); now = C.grid_run(st, G, val, pt, tr, (full, ys), 512, 8760, "Ew, training years, table of full price")["F"]
+            torch.save(dict(full=full.cpu(), now=now.cpu(), plants=rows, rows=tr.cpu(), years=ys.cpu()), P.ROOT / "out" / "gapmap" / f"tablew_{k}_{i}of{n}.pt"); print("table saved", rows, flush=True); raise SystemExit
     with torch.no_grad():
         st = Store("cuda"); dv = st.dev; k = a.fold; G = Grid(Plants((C.Plants_caps if a.noext else Q.caps)(st)), 48, joint=True); val, ck = C.netval(st, G, f"c{k}N4_u{STOP[k]}", k); assert not set(int(y) for y in ck["years"].split(",")) & set(FOLD[k]); rows = list(C.PL) if a.noext else list(Q.BASE) if a.base else Q.ROW[3:][i::n]; pt = torch.tensor(rows, device=dv); tr = torch.cat([series(st, y) for y in train_years(k)]); ys = st.source_year[tr]; old = torch.load(OUT / f"twotables_c{k}N4_u{STOP[k]}.pt", map_location=dv); assert torch.equal(old["rows"], tr)
         x = C.grid_run(st, G, val, pt, tr, None, 512, 8760, "training years, price 5000"); full = x["F"].to(dv); now = C.grid_run(st, G, val, pt, tr, (full, ys), 512, 8760, "training years, table of full price")["F"].to(dv)
